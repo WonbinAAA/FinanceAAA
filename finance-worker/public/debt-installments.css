@@ -1,0 +1,21 @@
+.installment-dialog{width:min(580px,calc(100% - 24px));border-radius:20px;max-height:calc(100dvh - 30px)}
+.installment-dialog .dialog-body{padding:24px}
+.installment-dialog .field label{display:block;margin-bottom:7px;color:#82768f;font-size:13px}
+.installment-dialog input,.installment-dialog select{width:100%;min-height:48px;box-sizing:border-box;font:inherit;border:1px solid #e7dff0;border-radius:11px;padding:10px;color:#32273f;background:#fff}
+.creditor-logo{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border-radius:12px;background:#fff;overflow:hidden;border:1px solid #eee8f3}
+.creditor-logo img{width:100%;height:100%;object-fit:contain}.creditor-logo img[src$=".svg"]{padding:5px;box-sizing:border-box}
+.creditor-custom{color:#713dea;background:#f3edff;font-size:23px}
+.creditor-picker{position:relative}.creditor-picker summary{display:flex;align-items:center;gap:12px;border:1px solid #e4d9f1;border-radius:12px;padding:10px;cursor:pointer;list-style:none}
+.creditor-picker summary>span:nth-child(2){flex:1}.creditor-choices{position:absolute;top:100%;left:0;right:0;background:white;z-index:3;border:1px solid #e8e0f0;border-radius:12px;box-shadow:0 10px 30px #34234c20;max-height:260px;overflow:auto}
+.creditor-choices button{display:flex;align-items:center;gap:12px;width:100%;padding:10px;border:0;background:#fff;text-align:left;font:inherit;cursor:pointer}.creditor-choices button:hover{background:#f6f2fc}
+.schedule-column-head,.schedule-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 28px;gap:8px;align-items:center}
+.schedule-column-head{color:#8d7f9c;font-size:12px;margin:18px 0 8px}.schedule-row{margin-bottom:10px}.schedule-row input{min-width:0}.schedule-row input[type=number]{text-align:right}
+.schedule-remove{border:0;background:transparent;color:#a98baf;font-size:25px;cursor:pointer}
+.schedule-total{background:#f3edff;color:#6233a8;border-radius:14px;margin:18px 0;padding:17px}.schedule-total span{display:block;font-size:13px}.schedule-total b{font-size:26px}
+.installment-error{color:#b42318;min-height:18px;font-size:13px}.installment-dialog .actions{display:flex;gap:10px;justify-content:flex-end}.installment-dialog .actions button{min-height:46px}
+.installment-pay-creditor,.installment-card-head{display:flex;align-items:center;gap:12px}.installment-pay-creditor{margin-bottom:20px;font-size:20px}.installment-pay-remaining{background:#f3edff;padding:12px;border-radius:11px;color:#713dea}
+.installment-card{padding:20px}.installment-card-head>strong{flex:1;font-size:18px}.installment-card-total{margin:17px 0}.installment-card-total span{display:block;font-size:12px;color:#8b7c9b}.installment-card-total b{font-size:25px;color:#713dea}
+.debt-cards{align-items:start}.debt-cards .installment-card .inline-actions{grid-template-columns:1fr}.installment-card-head>strong{min-width:0;overflow-wrap:anywhere}.completed-creditors{grid-column:1/-1;justify-self:start}
+.installment-bills>div{display:flex;align-items:center;gap:10px;border-top:1px solid #f0ebf5;padding:12px 0}.installment-bills>div>span{flex:1;font-size:13px}.installment-bills button{padding:7px 10px!important;min-height:34px}.installment-bills b{font-size:14px}
+.installment-setup{font-size:13px;color:#91829f}.installment-history{margin-top:15px;border-top:1px solid #eee6f6;padding-top:12px}.installment-history summary{cursor:pointer;font-size:13px;color:#82728e}.installment-history>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;font-size:12px}.completed-creditors{margin:18px}
+@media(max-width:480px){.installment-dialog .dialog-body{padding:19px}.schedule-row input{font-size:14px;padding:8px}.installment-card{padding:16px}.installment-card-head>strong{font-size:16px}.installment-dialog .actions{display:grid;grid-template-columns:1fr 1.6fr}.installment-dialog .actions button{padding:10px 8px}}

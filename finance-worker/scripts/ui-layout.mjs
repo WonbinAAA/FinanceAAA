@@ -28,6 +28,10 @@ export function applyLayoutHtml(html) {
 }
 
 export function applyCalculatorHtml(html) {
+  if (!html.includes('href="/debt-installments.css"')) html=html.replace('</head>','<link rel="stylesheet" href="/debt-installments.css">\n</head>');
+  if (!html.includes('src="/debt-installments.js"')) html=html.replace('<script src="/app.js"></script>','<script src="/app.js"></script>\n<script src="/debt-installments.js"></script>');
+  html=html.replace(/<p>หน้า <strong>หนี้<\/strong>[\s\S]*?<\/p>/,'<p>หน้า <strong>หนี้</strong> เลือกเจ้าหนี้แล้วตั้งตารางวันครบกำหนดและยอดที่ยังต้องจ่ายแต่ละเดือนตามแอป เมื่อยืมเพิ่มให้แก้ตารางตามยอดล่าสุด การตั้งตารางไม่เปลี่ยนเงินในบัญชี</p>');
+  html=html.replace(/<p>เมื่อจ่ายจริง กด <strong>ชำระหนี้<\/strong>[\s\S]*?<\/p>/,'<p>เมื่อจ่ายจริง กด <strong>ชำระ</strong> ที่งวดนั้น ใส่ยอด วันที่ และบัญชี ระบบจะลดเงินในบัญชีและยอดงวดครั้งเดียว หากชำระบางส่วนจะเหลือยอดให้จ่ายต่อ เจ้าหนี้ที่ชำระครบยังอยู่ในประวัติและเพิ่มงวดใหม่ได้ อย่าบันทึกยอดจ่ายเดียวกันซ้ำในรายการประจำ</p>');
   if (html.includes('id="financeCalculatorShortcut"')) return html;
   const symbol='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 6h8v4H8zM8 14h1m6 0h1m-8 4h1m6 0h1"/></svg>';
   html=html.replace('</head>','<link rel="stylesheet" href="/calculator.css">\n</head>');

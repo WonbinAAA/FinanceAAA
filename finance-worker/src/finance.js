@@ -9,11 +9,12 @@ export const METHODS = new Set([...READS, ...WRITES]);
 
 export function debtReview(snapshot) {
   const debtRows = snapshot.tables['หนี้สิน'].rows.filter(d => d.status !== 'VOID');
-  const unresolved = debtRows.filter(d => !debtState(d, snapshot.tables['รายการหนี้'].rows).balance_components_recorded);
-  return { status: unresolved.length ? 'NEEDS_STATEMENT_REVIEW' : 'TOTAL_COMPONENTS_RECORDED',
+  const unresolved = debtRows.filter(d => d.payment_tracking!=='INSTALLMENTS'&&!debtState(d, snapshot.tables['รายการหนี้'].rows).balance_components_recorded);
+  return { status: unresolved.length ? 'NEEDS_STATEMENT_REVIEW'
+      : debtRows.some(d=>d.payment_tracking==='INSTALLMENTS')?'REPAYMENT_AMOUNTS_RECORDED':'TOTAL_COMPONENTS_RECORDED',
     total_debts: debtRows.length,
     unresolved_debt_ids: unresolved.map(d => d.debt_id),
-    message: unresolved.length ? 'หนี้เดิมยังไม่ยืนยันเงินต้นและส่วนประกอบค่างวด ห้ามใช้ยอดนี้เป็นยอดปิดหนี้' : 'หนี้คงเหลือรวมเงินต้น + ดอกเบี้ยค้าง + ค่าธรรมเนียมค้าง ตามยอดที่กรอก ไม่คำนวณดอกเบี้ยเพิ่มอัตโนมัติและไม่ใช่ยอดปิดหนี้ในอนาคต' };
+    message: unresolved.length ? 'ตั้งตารางผ่อนรายเดือนตามยอดล่าสุดในแอปเพื่ออัปเดตยอดที่ต้องจ่าย' : '' };
 }
 
 function createAccount(snapshot, input, options) {
@@ -55,9 +56,15 @@ export function executeFinance(snapshot, method, args = [], options = {}) {
   if (method === 'payDebt' && options.debtPaymentsEnabled !== true)
     throw new AppError('การชำระหนี้ยังไม่เปิดใช้จนกว่าจะยืนยันความหมายของยอดเงินต้นและรายละเอียดค่างวด', 409, 'DEBT_REVIEW_REQUIRED');
   try {
+    if (['payDebt','increaseDebt','adjustDebtBalance','setDebtMonthlyDue','saveDebtPlan'].includes(method)
+      && snapshot.tables['หนี้สิน'].rows.some(debt=>debt.debt_id===args[0]?.debt_id&&debt.payment_tracking==='INSTALLMENTS'))
+      throw new AppError('เจ้าหนี้นี้ใช้ตารางค่างวดแล้ว กรุณาเปิดตารางผ่อนหรือเลือกชำระงวด',409,'INSTALLMENT_SCHEDULE_REQUIRED');
     if (method === 'voidTransaction') {
       const linked = snapshot.tables['รายการหนี้'].rows.filter(row => row.linked_transaction_id === args[0] && row.status === 'ACTIVE');
-      if (linked.some(payment => snapshot.tables['รายการหนี้'].rows.some(row => row.debt_id === payment.debt_id && row.status === 'ACTIVE'
+      if(linked.some(payment=>payment.transaction_type==='INSTALLMENT_PAYMENT'&&!snapshot.tables['แผนชำระหนี้'].rows.some(plan=>
+        plan.debt_id===payment.debt_id&&plan.status==='ACTIVE'&&plan.due_month.slice(0,7)===payment.due_month)))
+        throw new AppError('งวดของรายการนี้ถูกนำออกจากตารางแล้ว กรุณาทบทวนตารางผ่อนก่อนยกเลิกการชำระ',409,'DEBT_SCHEDULE_CONFLICT');
+      if (linked.some(payment => payment.transaction_type!=='INSTALLMENT_PAYMENT'&&snapshot.tables['รายการหนี้'].rows.some(row => row.debt_id === payment.debt_id && row.status === 'ACTIVE'
         && row.transaction_type === 'STATEMENT' && (row.transaction_date > payment.transaction_date || row.transaction_date === payment.transaction_date && row._row > payment._row))))
         throw new AppError('มีการยืนยันใบแจ้งยอดหลังรายการนี้แล้ว ต้องทบทวนยอดใบแจ้งยอดก่อน VOID', 409, 'DEBT_STATEMENT_CONFLICT');
     }

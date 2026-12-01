@@ -22,6 +22,25 @@ async function setup() {
   }
   return { env, request };
 }
+
+test('installment RPC saves schedule, pays once on retries and keeps export fields',async()=>{
+  const {env,request}=await setup();
+  await commitSnapshot(env.DB,await loadSnapshot(env.DB),fixture(),'seed-installment-api','seed',{});
+  const rpc=async(method,input,key)=>worker.fetch(request('/api/rpc',{method,args:[input]},key),env);
+  const response=await rpc('saveDebtSchedule',{debt_name:'บริการจำลอง',installments:[{due_date:'2027-01-01',amount:'1979.37'}]},'schedule-api-00001');
+  assert.equal(response.status,200,await response.clone().text());
+  const scheduled=await response.json(),debt=scheduled.debts[0];
+  assert.equal(scheduled.dashboard.real_cash,10000.01);
+  const body={debt_id:debt.debt_id,plan_id:debt.installments[0].plan_id,due_month:'2027-01',amount:'100.01',transaction_date:'2026-11-03',account_id:'ACC1'};
+  const first=await rpc('payDebtInstallment',body,'payment-api-00001');assert.equal(first.status,200);
+  const result=await first.json();
+  assert.equal(result.dashboard.real_cash,9900);assert.equal(result.debts[0].balance,1879.36);
+  assert.deepEqual(await (await rpc('payDebtInstallment',body,'payment-api-00001')).json(),result);
+  const saved=await loadSnapshot(env.DB);assert.equal(saved.tables['รายการเงิน'].rows.length,1);
+  const backup=await (await worker.fetch(request('/api/export'),env)).json();
+  assert.equal(backup.tables['รายการหนี้'].rows[0].due_month,'2027-01');
+  assert.equal(backup.tables['หนี้สิน'].rows[0].payment_tracking,'INSTALLMENTS');
+});
 test('all ledger and export endpoints reject unauthenticated access', async () => {
   const { env } = await setup();
   for (const path of ['/api/session','/api/export','/api/reconcile','/api/rpc']) {

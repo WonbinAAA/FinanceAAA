@@ -13,7 +13,19 @@ async function visit(folder) {
   }
 }
 for (const folder of ['src','public','migrations','scripts','test']) await visit(folder);
+// Public creditor artwork requested by the owner, downloaded from official sites.
+const creditorLogos = new Map([
+  ['public/creditor-logos/shopee.png','26b67120cbdf3123fe70f747d42ba6adeedc59cdf9c66085afa0343930ef0897'],
+  ['public/creditor-logos/line-bk.svg','de583df2c33af0686e1feb09c2a86eff7689f0392f12ba392496a769ce7feea1'],
+  ['public/creditor-logos/umayplus.png','e5c8ac98d7ecf5bbba168f9da68812fdb8ab1618db3d965a477158f50198951c'],
+  ['public/creditor-logos/tiktok.ico','d0d48654b83875f95e62ef0744e31de50aa9913c031eeee4a20f407485be3595'],
+]);
 for (const name of files) {
+  if (creditorLogos.has(name)) {
+    if (createHash('sha256').update(await readFile(path.join(root,name))).digest('hex') !== creditorLogos.get(name))
+      throw new Error('Approved creditor artwork changed');
+    continue;
+  }
   // The owner explicitly requested the same already-public portrait icon.
   // Permit only this exact file; all other image/data artifacts remain blocked.
   if (name === 'public/personal-finance-portrait-icon.png') {
