@@ -3,9 +3,10 @@
 import { createBook, formatDate } from './legacy-store.js';
 import { debtState, createDebtOperations } from './debt-components.js';
 import {installmentState,createInstallmentOperations} from './debt-installments.js';
+import {minimumState,createMinimumOperations} from './debt-minimum.js';
 import { isCompanyCategory } from './company-policy.js';
 export const READ_METHODS = ["getConnectionStatus","getBootstrap","getDashboard","getCategories","getTransactions","getTransaction","getLatestTransactions","getCompanySummary","getCompanyFundingPreview","getCompanyReceiptPreview","getCompanyProjectClosePreview","getCompanyAdvanceCandidates","getReimbursementPreview","getDebts","getRecurringDue","reconcileDatabase"];
-export const WRITE_METHODS = ["saveDebtSchedule","payDebtInstallment","saveTransaction","updateTransaction","voidTransaction","confirmDraft","setAccountAvailable","createCategory","updateCategory","renameCategory","setCategoryActive","moveCategory","createCompanyProject","closeCompanyProject","reclassifyCompanyAdvance","setDebtMonthlyDue","adjustDebtBalance","saveDebtPlan","createDebt","renameDebt","increaseDebt","payDebt","createRecurring","deactivateRecurring","payRecurring"];
+export const WRITE_METHODS = ["saveDebtMinimum","payDebtMinimum","saveDebtSchedule","payDebtInstallment","saveTransaction","updateTransaction","voidTransaction","confirmDraft","setAccountAvailable","createCategory","updateCategory","renameCategory","setCategoryActive","moveCategory","createCompanyProject","closeCompanyProject","reclassifyCompanyAdvance","setDebtMonthlyDue","adjustDebtBalance","saveDebtPlan","createDebt","renameDebt","increaseDebt","payDebt","createRecurring","deactivateRecurring","payRecurring"];
 export function createLegacyEngine(snapshot, options = {}) {
 const adapter = createBook(snapshot);
 const clock = options.clock || (() => new Date());
@@ -797,7 +798,7 @@ function getDebts() {
   const items=rows_(SH.DEBT_TX),plans=debtPlanRows_().filter(p=>p.status==="ACTIVE"),month=today_().slice(0,7);
   return publicRows_(rows_(SH.DEBTS).filter(d=>d.status!=="VOID").map(d=>{
     const balance=debtBalance_(d,items);
-    const debtPlans=plans.filter(p=>p.debt_id===d.debt_id)
+    const debtPlans=plans.filter(p=>p.debt_id===d.debt_id&&p.plan_kind!=='MINIMUM')
       .sort((a,b)=>String(a.due_month).localeCompare(String(b.due_month))||a._row-b._row);
     const latestPlans=[...new Map(debtPlans.map(p=>[String(p.due_month).slice(0,7),p])).values()];
     const payments=items.filter(t=>t.debt_id===d.debt_id&&t.status==="ACTIVE"&&t.transaction_type==="PAYMENT");
@@ -815,7 +816,8 @@ function getDebts() {
       monthly_target:target/100,default_due_amount:Number(d.due_amount)||0,
       monthly_dues:latestPlans.map(p=>({due_month:String(p.due_month).slice(0,7),amount:Number(p.amount)})),
       paid_this_month:paidThisMonth/100,needs_due:balance>0&&target===0},schedule,
-      schedule.schedule_configured?{balance:schedule.installment_remaining,due_amount:schedule.installment_due,needs_due:false}:{});
+      schedule.schedule_configured?{balance:schedule.installment_remaining,due_amount:schedule.installment_due,needs_due:false}:{},
+      d.payment_tracking==='MINIMUM'?minimumState(d,plans,items,month,balance):{});
   }));
 }
 function setDebtMonthlyDue(input) { return withLock_(()=>{
@@ -959,5 +961,8 @@ const debtOps = createDebtOperations({ SH, rows: rows_, append: appendObj_, ensu
 const installmentOps=createInstallmentOperations({SH,rows:rows_,append:appendObj_,ensure:ensureColumn_,audit:audit_,
   now:now_,today:today_,date:isoDate_,id:id_,write:writeObj_,validateTx:validateTx_,newTx:newTx_,
   category:debtPaymentCategory_,mutate:transactionMutationResult_,lock:withLock_});
-return { api: {getConnectionStatus,getBootstrap,getDashboard,getCategories,getTransactions,getTransaction,getLatestTransactions,getCompanySummary,getCompanyFundingPreview,getCompanyReceiptPreview,getCompanyProjectClosePreview,getCompanyAdvanceCandidates,getReimbursementPreview,getDebts,getRecurringDue,reconcileDatabase,saveTransaction,updateTransaction,voidTransaction,confirmDraft,setAccountAvailable,createCategory,updateCategory,renameCategory,setCategoryActive,moveCategory,createCompanyProject,closeCompanyProject,reclassifyCompanyAdvance,setDebtMonthlyDue,saveDebtPlan,renameDebt,createRecurring,deactivateRecurring,payRecurring,...debtOps,...installmentOps}, snapshot: adapter.snapshot, recordConfirmedLineTransaction };
+const minimumOps=createMinimumOperations({SH,rows:rows_,append:appendObj_,ensure:ensureColumn_,audit:audit_,
+  now:now_,today:today_,date:isoDate_,id:id_,write:writeObj_,validateTx:validateTx_,newTx:newTx_,
+  category:debtPaymentCategory_,mutate:transactionMutationResult_,lock:withLock_});
+return { api: {getConnectionStatus,getBootstrap,getDashboard,getCategories,getTransactions,getTransaction,getLatestTransactions,getCompanySummary,getCompanyFundingPreview,getCompanyReceiptPreview,getCompanyProjectClosePreview,getCompanyAdvanceCandidates,getReimbursementPreview,getDebts,getRecurringDue,reconcileDatabase,saveTransaction,updateTransaction,voidTransaction,confirmDraft,setAccountAvailable,createCategory,updateCategory,renameCategory,setCategoryActive,moveCategory,createCompanyProject,closeCompanyProject,reclassifyCompanyAdvance,setDebtMonthlyDue,saveDebtPlan,renameDebt,createRecurring,deactivateRecurring,payRecurring,...debtOps,...installmentOps,...minimumOps}, snapshot: adapter.snapshot, recordConfirmedLineTransaction };
 }

@@ -47,7 +47,7 @@ function validateExport(input) {
       if (row.user_id && row.user_id !== 'USR001') throw new AppError('พบข้อมูลของผู้ใช้อื่น ต้องวางแผนย้ายเจ้าของก่อน');
       moneyColumns(row);
       if (['รายการเงิน','รายการหนี้','จับคู่เงินคืนบริษัท'].includes(name) && !(moneyCents(row.amount) > 0)
-        && !(name === 'รายการหนี้' && row.transaction_type === 'STATEMENT' && moneyCents(row.amount) === 0)) throw new AppError('จำนวนเงินรายการต้องมากกว่า 0');
+        && !(name === 'รายการหนี้' && ['STATEMENT','BALANCE_SNAPSHOT'].includes(row.transaction_type) && moneyCents(row.amount) === 0)) throw new AppError('จำนวนเงินรายการต้องมากกว่า 0');
       for (const [key, value] of Object.entries(row)) {
         if (value && /(^|_)(date|day)$/.test(key) && key !== 'due_day') {
           const day = String(value);

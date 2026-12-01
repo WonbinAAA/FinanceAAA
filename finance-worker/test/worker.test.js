@@ -51,6 +51,24 @@ test('all ledger and export endpoints reject unauthenticated access', async () =
   assert.equal((await worker.fetch(new Request(env.APP_ORIGIN + '/login'), env)).status, 200);
   assert.equal((await worker.fetch(new Request(env.APP_ORIGIN + '/cloud.css'), env)).status, 200);
 });
+
+test('minimum payment retry and app correction update debt with one cash transaction',async()=>{
+  const {env,request}=await setup();
+  await commitSnapshot(env.DB,await loadSnapshot(env.DB),fixture(),'seed-minimum-api','seed',{});
+  const rpc=async(method,input,key)=>{
+    const response=await worker.fetch(request('/api/rpc',{method,args:[input]},key),env);
+    assert.equal(response.status,200,await response.clone().text());return response.json();
+  };
+  const configured=await rpc('saveDebtMinimum',{debt_name:'เจ้าหนี้ทดสอบ API',balance:10000,minimum_amount:1000,due_date:'2026-12-15'},'configure-minimum-api');
+  const debt=configured.debts[0],input={debt_id:debt.debt_id,expected_version:debt.schedule_version,amount:1000,
+    due_month:'2026-12',transaction_date:'2026-12-01',account_id:'ACC1'};
+  const paid=await rpc('payDebtMinimum',input,'payment-minimum-api');
+  assert.equal(paid.dashboard.real_cash,9000.01);assert.equal(paid.debts[0].balance,9000);assert.equal(paid.debts[0].balance_is_estimated,true);
+  assert.deepEqual(await rpc('payDebtMinimum',input,'payment-minimum-api'),paid);
+  const updated=await rpc('saveDebtMinimum',{debt_id:debt.debt_id,expected_version:paid.debts[0].schedule_version,balance:9400},'update-minimum-api');
+  assert.equal(updated.dashboard.real_cash,9000.01);assert.equal(updated.debts[0].balance,9400);assert.equal(updated.debts[0].balance_is_estimated,false);
+  assert.equal((await loadSnapshot(env.DB)).tables['รายการเงิน'].rows.length,1);
+});
 test('RPC allowlist and CSRF reject calls without changing the database', async () => {
   const { env, request } = await setup();
   assert.equal((await worker.fetch(request('/api/rpc', { method: 'ss_', args: [] }), env)).status, 404);

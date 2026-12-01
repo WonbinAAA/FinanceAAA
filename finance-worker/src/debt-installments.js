@@ -5,16 +5,25 @@ function monthDate(month, day) {
   return month+'-'+String(Math.min(Number(day)||1,last)).padStart(2,'0');
 }
 
-function paidForMonth(items, debtId, month) {
-  return items.filter(item=>item.debt_id===debtId&&item.status==='ACTIVE'
-    && (item.transaction_type==='INSTALLMENT_PAYMENT'&&item.due_month===month
-      || item.transaction_type==='PAYMENT'&&item.transaction_date.slice(0,7)===month))
+export const paymentTypes=['PAYMENT','INSTALLMENT_PAYMENT','MINIMUM_PAYMENT'];
+export const activeDebtPayments=(items,debtId)=>items.filter(item=>item.debt_id===debtId&&item.status==='ACTIVE'&&paymentTypes.includes(item.transaction_type));
+export const paymentVersion=(items,debtId)=>JSON.stringify(activeDebtPayments(items,debtId).map(item=>item.debt_transaction_id).sort());
+export function repaymentVersion(debt,plans,items) {
+  return ['M:'+(debt.payment_tracking||'LEGACY'),
+    ...plans.filter(plan=>plan.debt_id===debt.debt_id&&plan.status==='ACTIVE').map(plan=>'P:'+plan.plan_id),
+    ...items.filter(item=>item.debt_id===debt.debt_id&&item.status==='ACTIVE'&&[...paymentTypes,'BALANCE_SNAPSHOT'].includes(item.transaction_type))
+      .map(item=>'T:'+item.debt_transaction_id)].sort();
+}
+
+export function paidForMonth(items, debtId, month) {
+  return activeDebtPayments(items,debtId).filter(item=>
+    item.transaction_type==='PAYMENT'?item.transaction_date.slice(0,7)===month:item.due_month===month)
     .reduce((sum,item)=>sum+moneyCents(item.amount),0);
 }
 
 export function installmentState(debt, plans, items, month) {
   const latest=new Map();
-  for(const plan of plans.filter(plan=>plan.debt_id===debt.debt_id&&plan.status==='ACTIVE')
+  for(const plan of plans.filter(plan=>plan.debt_id===debt.debt_id&&plan.status==='ACTIVE'&&plan.plan_kind!=='MINIMUM')
     .sort((a,b)=>a._row-b._row)) latest.set(plan.due_month.slice(0,7),plan);
   const installments=[...latest.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([dueMonth,plan])=>{
     const paid=paidForMonth(items,debt.debt_id,dueMonth);
@@ -29,12 +38,10 @@ export function installmentState(debt, plans, items, month) {
   });
   const remaining=installments.reduce((sum,item)=>sum+moneyCents(item.remaining_amount),0);
   if(!Number.isSafeInteger(remaining))throw new Error('ยอดรวมค่างวดเกินขอบเขตที่รองรับ');
-  const payments=items.filter(item=>item.debt_id===debt.debt_id&&item.status==='ACTIVE'&&['PAYMENT','INSTALLMENT_PAYMENT'].includes(item.transaction_type));
-  return {installments,schedule_version:[...latest.values()].map(plan=>'P:'+plan.plan_id)
-    .concat(payments.map(item=>'T:'+item.debt_transaction_id)).sort(),
+  return {installments,schedule_version:repaymentVersion(debt,plans,items),
     schedule_configured:debt.payment_tracking==='INSTALLMENTS',installment_remaining:remaining/100,
     installment_due:installments.filter(item=>item.due_month<=month).reduce((sum,item)=>sum+moneyCents(item.remaining_amount),0)/100,
-    payment_history:items.filter(item=>item.debt_id===debt.debt_id&&['PAYMENT','INSTALLMENT_PAYMENT'].includes(item.transaction_type))
+    payment_history:items.filter(item=>item.debt_id===debt.debt_id&&paymentTypes.includes(item.transaction_type))
       .sort((a,b)=>b.transaction_date.localeCompare(a.transaction_date)||b._row-a._row)
       .map(item=>({transaction_id:item.linked_transaction_id,date:item.transaction_date,amount:item.amount,
         due_month:item.due_month||item.transaction_date.slice(0,7),account_id:item.account_id,status:item.status}))};
@@ -51,9 +58,10 @@ export function createInstallmentOperations(h) {
   const enable=debt=>{
     if(debt.payment_tracking==='INSTALLMENTS')return;
     ensure(SH.DEBTS,'payment_tracking','วิธีติดตามการชำระ');
+    const previous=debt.payment_tracking||'';
     debt.payment_tracking='INSTALLMENTS';
     write(SH.DEBTS,debt._row,debt);
-    audit('DEBT',debt.debt_id,'UPDATE','payment_tracking','','INSTALLMENTS','ใช้ตารางค่างวดตามแอป');
+    audit('DEBT',debt.debt_id,'UPDATE','payment_tracking',previous,'INSTALLMENTS','ใช้ตารางค่างวดตามแอป');
   };
   const planFields=()=>['paid_at_setting','due_date'].forEach(key=>ensure(SH.DEBT_PLAN,key,key));
   return {
@@ -89,7 +97,7 @@ export function createInstallmentOperations(h) {
       const previous=state(debt);
       planFields();
       const changed=new Set(submitted.map(row=>row.due_month));
-      for(const plan of rows(SH.DEBT_PLAN).filter(plan=>plan.debt_id===debt.debt_id&&plan.status==='ACTIVE')){
+      for(const plan of rows(SH.DEBT_PLAN).filter(plan=>plan.debt_id===debt.debt_id&&plan.status==='ACTIVE'&&plan.plan_kind!=='MINIMUM')){
         const old=previous.installments.find(row=>row.due_month===plan.due_month.slice(0,7));
         if(!changed.has(plan.due_month.slice(0,7))&&old?.completed)continue;
         plan.status='VOID';plan.updated_at=now();
