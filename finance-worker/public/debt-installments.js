@@ -248,6 +248,12 @@
     $('debtTotal').textContent=money(items.reduce((sum,item)=>sum+Number(item.balance),0));
     $('debtDueTotal').textContent=money(items.reduce((sum,item)=>sum+Number(item.due_amount||0),0));
     $('debtDueMonth').textContent=monthName(BOOT.today.slice(0,7));
+    const currentMonth=BOOT.today.slice(0,7);
+    const overdueCents=items.filter(debt=>debt.schedule_configured)
+      .flatMap(debt=>debt.installments||[]).filter(installment=>installment.due_month<currentMonth)
+      .reduce((sum,installment)=>sum+Math.round(Number(installment.remaining_amount||0)*100),0);
+    $('debtOverdueCaption').hidden=overdueCents===0;
+    $('debtOverdueCaption').textContent=overdueCents>0?'รวมยอดค้างเดือนก่อน '+(overdueCents/100).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})+' บาท':'';
     $('debtPlanWarning').classList.add('hidden');
     const active=items.filter(debt=>!isComplete(debt));
     $('debtList').innerHTML=active.length?active.map(card).join(''):'<div class="empty">ไม่มีหนี้คงเหลือ<br>ประวัติยังอยู่ในรายชื่อเจ้าหนี้</div>';
@@ -274,7 +280,7 @@
   };
   const summary=$('debtTotal').parentElement.querySelector('span');
   summary.textContent='ยอดที่ยังต้องจ่ายทั้งหมด';
-  $('debtDueTotal').parentElement.querySelector('span').textContent='ยังต้องจ่ายถึงเดือนนี้';
+  $('debtDueTotal').parentElement.querySelector('span').textContent='ยอดที่ยังต้องจ่ายเดือนนี้';
   $('pageDebt').querySelector('.page-heading p').textContent='ค่างวดรายเดือนและประวัติการชำระ';
   if(BOOT?.debts)renderDebts(BOOT.debts);
 })();

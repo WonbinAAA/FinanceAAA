@@ -1,4 +1,5 @@
 .installment-dialog{width:min(580px,calc(100% - 24px));border-radius:20px;max-height:calc(100dvh - 30px)}
+#debtOverdueCaption{margin-top:6px;line-height:1.6}#debtOverdueCaption[hidden]{display:none}
 .installment-dialog .dialog-body{padding:24px}
 .installment-dialog .field label{display:block;margin-bottom:7px;color:#82768f;font-size:13px}
 .installment-dialog input,.installment-dialog select{width:100%;min-height:48px;box-sizing:border-box;font:inherit;border:1px solid #e7dff0;border-radius:11px;padding:10px;color:#32273f;background:#fff}
