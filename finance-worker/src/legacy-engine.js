@@ -796,6 +796,7 @@ function monthDueDate_(month,day) {
 }
 function getDebts() {
   const items=rows_(SH.DEBT_TX),plans=debtPlanRows_().filter(p=>p.status==="ACTIVE"),month=today_().slice(0,7);
+  const nextMonth=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),1)).toISOString().slice(0,7);
   return publicRows_(rows_(SH.DEBTS).filter(d=>d.status!=="VOID").map(d=>{
     const balance=debtBalance_(d,items);
     const debtPlans=plans.filter(p=>p.debt_id===d.debt_id&&p.plan_kind!=='MINIMUM')
@@ -812,12 +813,32 @@ function getDebts() {
         .reduce((sum,t)=>sum+cents_(t.amount),0)) : 0;
     const dueCents=Math.min(cents_(balance),Math.max(0,target+paidAtSetting-paidThisMonth));
     const schedule=installmentState(d,plans,items,month);
-    return Object.assign({},d,debtState(d,items),{balance,due_date:monthDueDate_(month,d.due_day),due_amount:dueCents/100,
+    const result=Object.assign({},d,debtState(d,items),{balance,due_date:monthDueDate_(month,d.due_day),due_amount:dueCents/100,
       monthly_target:target/100,default_due_amount:Number(d.due_amount)||0,
       monthly_dues:latestPlans.map(p=>({due_month:String(p.due_month).slice(0,7),amount:Number(p.amount)})),
       paid_this_month:paidThisMonth/100,needs_due:balance>0&&target===0},schedule,
       schedule.schedule_configured?{balance:schedule.installment_remaining,due_amount:schedule.installment_due,needs_due:false}:{},
       d.payment_tracking==='MINIMUM'?minimumState(d,plans,items,month,balance):{});
+    // Preview the next month's recorded obligation only. Never carry overdue bills
+    // or reuse this month's minimum/default as a future obligation.
+    let nextDue=0,nextKnown=true;
+    if(result.minimum_configured){
+      const minimum=minimumState(d,plans,items,nextMonth,balance);
+      nextDue=cents_(minimum.due_amount);
+      nextKnown=minimum.minimum_due_known||(minimum.balance===0&&!minimum.balance_is_estimated);
+    }else if(result.schedule_configured){
+      nextDue=result.installments.filter(plan=>plan.due_month===nextMonth)
+        .reduce((sum,plan)=>sum+cents_(plan.remaining_amount),0);
+    }else{
+      const future=latestPlans.find(plan=>String(plan.due_month).slice(0,7)===nextMonth);
+      const paid=payments.filter(item=>String(item.transaction_date).slice(0,7)===nextMonth);
+      const baseline=future?(future.paid_at_setting!==''&&future.paid_at_setting!=null?cents_(future.paid_at_setting)
+        :paid.filter(item=>String(item.created_at||'')<=String(future.created_at||'')).reduce((sum,item)=>sum+cents_(item.amount),0)):0;
+      nextDue=future?Math.min(cents_(result.balance),Math.max(0,cents_(future.amount)+baseline-paid.reduce((sum,item)=>sum+cents_(item.amount),0))):0;
+      nextKnown=Boolean(future)||result.balance===0;
+    }
+    if(!Number.isSafeInteger(nextDue))throw new Error('ยอดค่างวดเดือนหน้าเกินขอบเขตที่รองรับ');
+    return Object.assign(result,{next_due_month:nextMonth,next_due_amount:nextDue/100,next_due_known:nextKnown});
   }));
 }
 function setDebtMonthlyDue(input) { return withLock_(()=>{

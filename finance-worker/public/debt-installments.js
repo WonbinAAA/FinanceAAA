@@ -246,9 +246,18 @@
   }
   renderDebts=function(items){
     $('debtTotal').textContent=money(items.reduce((sum,item)=>sum+Number(item.balance),0));
-    $('debtDueTotal').textContent=money(items.reduce((sum,item)=>sum+Number(item.due_amount||0),0));
-    $('debtDueMonth').textContent=monthName(BOOT.today.slice(0,7));
     const currentMonth=BOOT.today.slice(0,7);
+    const nextMonth=new Date(Date.UTC(Number(currentMonth.slice(0,4)),Number(currentMonth.slice(5,7)),1)).toISOString().slice(0,7);
+    const currentDue=items.reduce((sum,item)=>sum+Math.round(Number(item.due_amount||0)*100),0);
+    const nextDue=items.reduce((sum,item)=>sum+Math.round(Number(item.next_due_amount||0)*100),0);
+    for(const [id,cents] of [['debtDueTotal',currentDue],['debtNextDueTotal',nextDue]]){
+      $(id).textContent=money(cents/100);$(id).classList.toggle('has-due',cents>0);
+    }
+    $('debtDueMonth').textContent=monthName(currentMonth);
+    $('debtNextDueMonth').textContent=monthName(nextMonth);
+    const missing=items.filter(item=>item.next_due_known===false).length;
+    $('debtNextDueCaption').hidden=missing===0;
+    $('debtNextDueCaption').textContent=missing?'ยังไม่รวมยอดเดือนหน้าที่ยังไม่ระบุ '+missing+' ราย':'';
     const overdueCents=items.filter(debt=>debt.schedule_configured)
       .flatMap(debt=>debt.installments||[]).filter(installment=>installment.due_month<currentMonth)
       .reduce((sum,installment)=>sum+Math.round(Number(installment.remaining_amount||0)*100),0);
@@ -280,7 +289,7 @@
   };
   const summary=$('debtTotal').parentElement.querySelector('span');
   summary.textContent='ยอดที่ยังต้องจ่ายทั้งหมด';
-  $('debtDueTotal').parentElement.querySelector('span').textContent='ยอดที่ยังต้องจ่ายเดือนนี้';
+  $('debtDueTotal').parentElement.querySelector('span').textContent='ยอดที่ต้องจ่ายเดือนนี้';
   $('pageDebt').querySelector('.page-heading p').textContent='ค่างวดรายเดือนและประวัติการชำระ';
   if(BOOT?.debts)renderDebts(BOOT.debts);
 })();

@@ -28,7 +28,7 @@ export function applyLayoutHtml(html) {
 }
 
 export function applyCalculatorHtml(html) {
-  html=html.replace(/<span>[^<]*<\/span>(<b id="debtDueTotal">)/,'<span>ยอดที่ยังต้องจ่ายเดือนนี้</span>$1');
+  if(!html.includes('id="debtNextDueTotal"'))html=html.replace(/<div class="card metric debt-due">[\s\S]*?<\/div>/,'<div class="card metric debt-due"><div class="debt-due-period"><span>ยอดที่ต้องจ่ายเดือนนี้</span><b id="debtDueTotal">฿0.00</b><small id="debtDueMonth"></small><small id="debtOverdueCaption" class="debt-overdue-caption" hidden></small></div><div class="debt-due-period"><span>ยอดที่ต้องจ่ายเดือนหน้า</span><b id="debtNextDueTotal">฿0.00</b><small id="debtNextDueMonth"></small><small id="debtNextDueCaption" hidden></small></div></div>');
   if(!html.includes('id="debtOverdueCaption"'))html=html.replace('<small id="debtDueMonth"></small>','<small id="debtDueMonth"></small><small id="debtOverdueCaption" class="debt-overdue-caption" hidden></small>');
   if (!html.includes('href="/debt-installments.css"')) html=html.replace('</head>','<link rel="stylesheet" href="/debt-installments.css">\n</head>');
   if (!html.includes('src="/debt-installments.js"')) html=html.replace('<script src="/app.js"></script>','<script src="/app.js"></script>\n<script src="/debt-installments.js"></script>');

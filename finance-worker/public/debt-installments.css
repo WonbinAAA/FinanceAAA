@@ -1,4 +1,13 @@
 .installment-dialog{width:min(580px,calc(100% - 24px));border-radius:20px;max-height:calc(100dvh - 30px)}
+#pageDebt .debt-summary .debt-due{display:grid;grid-template-rows:1fr 1fr;padding:0}
+.debt-due-period{min-width:0;padding:18px 16px}
+.debt-due-period+.debt-due-period{border-top:1px solid #edcfaa}
+.debt-due-period>span,.debt-due-period>b{display:block}
+#pageDebt .debt-due-period>span{color:#a6611a}
+#pageDebt .debt-due-period>b{color:#a6611a}
+#pageDebt .debt-due-period>b.has-due{color:#dc2626}
+#debtNextDueCaption[hidden]{display:none}
+@media(max-width:360px){.debt-due-period{padding:16px 12px}}
 #debtOverdueCaption{margin-top:6px;line-height:1.6}#debtOverdueCaption[hidden]{display:none}
 .installment-dialog .dialog-body{padding:24px}
 .installment-dialog .field label{display:block;margin-bottom:7px;color:#82768f;font-size:13px}
